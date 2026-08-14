@@ -385,6 +385,63 @@
   .track-icon{ color: var(--steel-dim); font-size:12px; width:16px; text-align:center; }
   .track-row.active .track-icon{ color: var(--rust); }
 
+
+  /* ---------------- YouTube search/player ---------------- */
+  .youtube-player-wrap{
+    margin-top:14px;
+    background:#000;
+    border:1px solid var(--card-line);
+    border-radius:10px;
+    overflow:hidden;
+    aspect-ratio:16/9;
+    max-height:360px;
+  }
+  #youtube-player{ width:100%; height:100%; }
+  .music-search{
+    display:flex;
+    gap:10px;
+    margin:18px 0 12px;
+  }
+  .music-search input{
+    flex:1;
+    min-width:0;
+    background:var(--asphalt);
+    border:1px solid var(--card-line);
+    border-radius:9px;
+    color:var(--cream);
+    padding:12px 14px;
+    font:500 14px 'Karla',sans-serif;
+    outline:none;
+  }
+  .music-search input:focus{ border-color:var(--amber); }
+  .music-search button{
+    border:1px solid var(--rust);
+    border-radius:9px;
+    background:var(--rust);
+    color:#111;
+    padding:0 18px;
+    font:700 13px 'Staatliches',sans-serif;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    cursor:pointer;
+  }
+  .music-search button:disabled{ opacity:.55; cursor:not-allowed; }
+  .search-status{
+    min-height:18px;
+    margin:8px 2px 10px;
+    color:var(--steel);
+    font:11px 'Roboto Mono',monospace;
+  }
+  .search-result-row{ display:flex; align-items:center; gap:12px; }
+  .search-thumb{ width:92px; height:52px; object-fit:cover; border-radius:6px; flex:none; background:#111; }
+  .search-result-row .track-meta .ts{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .search-empty{ padding:22px 8px; color:var(--steel); font-size:13px; text-align:center; }
+  @media (max-width:560px){
+    .music-search{ flex-direction:column; }
+    .music-search button{ min-height:42px; }
+    .search-thumb{ width:82px; height:46px; }
+  }
+
   /* ---------------- FAQ ---------------- */
   .faq{
     max-width: 720px;
@@ -493,10 +550,10 @@
             <button class="dock-btn" id="nextBtn" title="Next">⏭</button>
           </div>
         </div>
-        <audio id="audio" controls preload="metadata" style="width:100%; margin-top:14px; border-radius:8px;">
-          Your browser does not support the audio element.
-        </audio>
-        <p id="playError" style="display:none; color:#ff8a65; font-family:'Roboto Mono',monospace; font-size:11px; margin:8px 0 0;">Couldn't load that track — check your connection and try again.</p>
+        <div class="youtube-player-wrap">
+          <div id="youtube-player"></div>
+        </div>
+        <p id="playError" style="display:none; color:#ff8a65; font-family:'Roboto Mono',monospace; font-size:11px; margin:8px 0 0;">Couldn't play that YouTube video. It may be unavailable or embedding may be disabled.</p>
       </div>
     </div>
 
@@ -514,7 +571,7 @@
   <div class="feature-card">
     <div class="f-icon">📻</div>
     <h3>Nonstop Highway Mix</h3>
-    <p>Twenty tracks of instrumental driving music, queued up so the station never goes quiet — cue it up and let the miles roll by.</p>
+    <p>Search YouTube for songs and artists, then choose a result to play in the built-in player.</p>
   </div>
   <div class="feature-card">
     <div class="f-icon">📟</div>
@@ -530,9 +587,14 @@
 
 <section class="channel-guide" id="channels">
   <div class="section-head">
-    <h2>Channel Guide</h2>
-    <span id="trackCount">20 channels</span>
+    <h2>Search the Radio</h2>
+    <span id="trackCount">Search YouTube</span>
   </div>
+  <div class="music-search">
+    <input id="songSearch" type="search" placeholder="Search songs, artists, albums..." autocomplete="off">
+    <button id="searchBtn" type="button">🔍 Search</button>
+  </div>
+  <div id="searchStatus" class="search-status"></div>
   <div id="playlist"></div>
 </section>
 
@@ -547,30 +609,16 @@
   <p>Highway Radio · ambient instrumental radio for life on the road</p>
 </footer>
 
+<script src="https://www.youtube.com/iframe_api"></script>
 <script>
+  /* ---------------- YouTube configuration ---------------- */
+  // Create a YouTube Data API v3 key in Google Cloud and paste it here.
+  // Restrict the key by HTTP referrer in production.
+  const YOUTUBE_API_KEY = "AIzaSyAIOrLlb9k8iL7C9jDbIiRg932_WFgAGrs";
+
   /* ---------------- Data ---------------- */
-  const tracks = [
-    { title: "Open Road Overture",     sub: "Sunrise Departure",  src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
-    { title: "Diesel Horizon",         sub: "Interstate Drift",   src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3" },
-    { title: "Midnight Convoy",        sub: "Night Run",          src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3" },
-    { title: "Chrome & Steel",         sub: "Truck Stop Anthem",  src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3" },
-    { title: "Long Haul",              sub: "Cross-Country",      src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3" },
-    { title: "CB Static Serenade",     sub: "Channel 19",         src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3" },
-    { title: "Sunrise on I-80",        sub: "Early Shift",        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3" },
-    { title: "Rig Life Rhapsody",      sub: "Highway Mix",        src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" },
-    { title: "Truck Stop Diner",       sub: "Coffee & Diesel",    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3" },
-    { title: "Coast to Coast",         sub: "Long Distance",      src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3" },
-    { title: "Gearshift Groove",       sub: "Downshift Blues",    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-11.mp3" },
-    { title: "Highway Hypnosis",       sub: "White Line Fever",   src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-12.mp3" },
-    { title: "Windshield Time",        sub: "Thinking Miles",     src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-13.mp3" },
-    { title: "Load Secured",           sub: "Ready to Roll",      src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-14.mp3" },
-    { title: "Jake Brake Jam",         sub: "Downhill Grade",     src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-15.mp3" },
-    { title: "Logbook Lullaby",        sub: "Rest Stop",          src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-16.mp3" },
-    { title: "Weigh Station Waltz",    sub: "Checkpoint",         src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-17.mp3" },
-    { title: "Convoy Calling",         sub: "Breaker Breaker",    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-18.mp3" },
-    { title: "Empty Tank Blues",       sub: "Fuel Stop Ahead",    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-19.mp3" },
-    { title: "Home Stretch",           sub: "Almost There",       src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-20.mp3" }
-  ];
+  // Search results replace the old hard-coded SoundHelix tracks.
+  let tracks = [];
 
   const quotes = [
     { text: "Breaker breaker — coffee's hot, logbook's clean, let's roll.", handle: "DIESEL DAN, NIGHT SHIFT" },
@@ -586,12 +634,11 @@
   const faqData = [
     { q: "What is Highway Radio?", a: "Highway Radio is a free ambient radio built for life behind the wheel — a nonstop instrumental highway mix designed to keep you company on long hauls, night runs, and everything in between." },
     { q: "Is it free to use?", a: "Yes. Highway Radio streams entirely for free in your browser, no sign-up required, on desktop or mobile." },
-    { q: "What kind of music plays?", a: "A rotating instrumental highway mix of twenty tracks — no lyrics, no DJ chatter, just steady rhythm to match the road. Browse the full lineup in the Channel Guide below." },
-    { q: "Does it work while I'm driving?", a: "It plays right from your browser tab. As always, keep your eyes on the road and set your channel before you pull out." }
+    { q: "What kind of music plays?", a: "Search YouTube for the songs or artists you want and play the selected result directly in the embedded YouTube player." },
+    { q: "Does it work while I'm driving?", a: "Playback uses the official YouTube embedded player. As always, keep your eyes on the road and set your song before you pull out." }
   ];
 
   /* ---------------- Elements ---------------- */
-  const audio = document.getElementById('audio');
   const prevBtn = document.getElementById('prevBtn');
   const nextBtn = document.getElementById('nextBtn');
   const playBtn = document.getElementById('playBtn');
@@ -606,83 +653,215 @@
   const clockDisplay = document.getElementById('clockDisplay');
   const onlineCount = document.getElementById('onlineCount');
   const faqList = document.getElementById('faqList');
+  const songSearch = document.getElementById('songSearch');
+  const searchBtn = document.getElementById('searchBtn');
+  const searchStatus = document.getElementById('searchStatus');
 
   let currentIndex = 0;
+  let youtubePlayer = null;
+  let youtubeReady = false;
+  let searchController = null;
 
-  /* ---------------- Playlist ---------------- */
-  trackCount.textContent = tracks.length + " channels";
+  /* ---------------- YouTube player ---------------- */
+  window.onYouTubeIframeAPIReady = function(){
+    youtubePlayer = new YT.Player('youtube-player', {
+      width: '100%',
+      height: '100%',
+      videoId: '',
+      playerVars: {
+        playsinline: 1,
+        rel: 0,
+        modestbranding: 1
+      },
+      events: {
+        onReady: function(){
+          youtubeReady = true;
+          updateControls();
+        },
+        onStateChange: handleYouTubeState,
+        onError: function(){
+          playError.style.display = 'block';
+          updateControls();
+        }
+      }
+    });
+  };
 
+  function handleYouTubeState(event){
+    playError.style.display = 'none';
+    updateControls();
+
+    if(event.data === YT.PlayerState.ENDED && tracks.length){
+      loadTrack(currentIndex + 1, true);
+    }
+  }
+
+  function isPlaying(){
+    return youtubeReady && youtubePlayer && youtubePlayer.getPlayerState() === YT.PlayerState.PLAYING;
+  }
+
+  function updateControls(){
+    const playing = isPlaying();
+    playBtn.textContent = playing ? '⏸' : '▶';
+    playBtn.title = playing ? 'Pause' : 'Play';
+
+    document.querySelectorAll('.track-row').forEach(el=>{
+      const isActive = Number(el.dataset.index) === currentIndex;
+      el.classList.toggle('active', isActive);
+      const icon = el.querySelector('.track-icon');
+      if(icon) icon.textContent = (isActive && playing) ? '⏸' : '▶';
+    });
+  }
+
+  /* ---------------- Playlist / search results ---------------- */
   function buildPlaylist(){
     playlistEl.innerHTML = '';
+    trackCount.textContent = tracks.length ? `${tracks.length} results` : 'Search YouTube';
+
+    if(!tracks.length){
+      playlistEl.innerHTML = '<div class="search-empty">Search for a song or artist to start listening.</div>';
+      updateControls();
+      return;
+    }
+
     tracks.forEach((t,i) => {
       const row = document.createElement('div');
       row.className = 'track-row';
       row.dataset.index = i;
       row.innerHTML = `
+        ${t.thumbnail ? `<img class="search-thumb" src="${escapeHtml(t.thumbnail)}" alt="">` : ''}
         <span class="track-num">${String(i+1).padStart(2,'0')}</span>
         <div class="track-meta">
-          <div class="tt">${t.title}</div>
-          <div class="ts">${t.sub}</div>
+          <div class="tt">${escapeHtml(t.title)}</div>
+          <div class="ts">${escapeHtml(t.sub || '')}</div>
         </div>
         <span class="track-icon">▶</span>
       `;
       row.addEventListener('click', () => {
-        if(i === currentIndex){
-          togglePlay();
+        if(i === currentIndex && isPlaying()){
+          youtubePlayer.pauseVideo();
         } else {
           loadTrack(i, true);
         }
       });
       playlistEl.appendChild(row);
     });
-    highlightActive();
+    updateControls();
   }
-  function highlightActive(){
-    document.querySelectorAll('.track-row').forEach(el=>{
-      const isActive = Number(el.dataset.index) === currentIndex;
-      el.classList.toggle('active', isActive);
-      const icon = el.querySelector('.track-icon');
-      if(icon){ icon.textContent = (isActive && !audio.paused) ? '⏸' : '▶'; }
-    });
-    if(playBtn){ playBtn.textContent = audio.paused ? '▶' : '⏸'; }
+
+  function escapeHtml(value){
+    return String(value ?? '').replace(/[&<>'"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[ch]));
   }
 
   function loadTrack(index, autoplay){
+    if(!tracks.length || !youtubeReady || !youtubePlayer) return;
+
     currentIndex = ((index % tracks.length) + tracks.length) % tracks.length;
     const t = tracks[currentIndex];
     playError.style.display = 'none';
-    audio.src = t.src;
-    audio.load();
     npTitle.textContent = t.title;
-    npSub.textContent = t.sub;
-    highlightActive();
+    npSub.textContent = t.sub || 'YouTube';
+    updateControls();
+
     if(autoplay){
-      const p = audio.play();
-      if(p && p.catch){
-        p.catch(() => {
-          // Autoplay was blocked or the track failed to start.
-          // The native controls are still fully usable — the person can press play directly.
-        });
-      }
+      youtubePlayer.loadVideoById(t.videoId);
+    } else {
+      youtubePlayer.cueVideoById(t.videoId);
     }
   }
 
   function togglePlay(){
-    if(audio.paused){ audio.play().catch(()=>{}); }
-    else{ audio.pause(); }
+    if(!youtubeReady || !youtubePlayer) return;
+    const state = youtubePlayer.getPlayerState();
+    if(state === YT.PlayerState.PLAYING){
+      youtubePlayer.pauseVideo();
+    } else if(tracks.length){
+      youtubePlayer.playVideo();
+    }
   }
 
-  audio.addEventListener('play', highlightActive);
-  audio.addEventListener('pause', highlightActive);
-  audio.addEventListener('ended', ()=> loadTrack(currentIndex+1, true));
-  audio.addEventListener('error', ()=>{ playError.style.display = 'block'; });
-
-  nextBtn.addEventListener('click', ()=> loadTrack(currentIndex+1, true));
-  prevBtn.addEventListener('click', ()=> loadTrack(currentIndex-1, true));
+  prevBtn.addEventListener('click', ()=> loadTrack(currentIndex - 1, true));
+  nextBtn.addEventListener('click', ()=> loadTrack(currentIndex + 1, true));
   playBtn.addEventListener('click', togglePlay);
 
+  /* ---------------- YouTube search ---------------- */
+  async function searchSongs(){
+    const query = songSearch.value.trim();
+
+    if(!query){
+      searchStatus.textContent = 'Type a song or artist name first.';
+      return;
+    }
+
+    if(!YOUTUBE_API_KEY || YOUTUBE_API_KEY === 'PASTE_YOUR_YOUTUBE_API_KEY_HERE'){
+      searchStatus.textContent = 'Add your YouTube Data API v3 key in YOUTUBE_API_KEY first.';
+      return;
+    }
+
+    if(searchController) searchController.abort();
+    searchController = new AbortController();
+
+    searchBtn.disabled = true;
+    searchStatus.textContent = `Searching for “${query}”…`;
+    playlistEl.innerHTML = '';
+
+    try{
+      const params = new URLSearchParams({
+        part: 'snippet',
+        q: query,
+        type: 'video',
+        videoCategoryId: '10',
+        maxResults: '20',
+        regionCode: 'IN',
+        relevanceLanguage: 'en',
+        safeSearch: 'moderate',
+        key: YOUTUBE_API_KEY
+      });
+
+      const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, {
+        signal: searchController.signal
+      });
+
+      const data = await response.json();
+
+      if(!response.ok){
+        throw new Error(data?.error?.message || `YouTube API error (${response.status})`);
+      }
+
+      tracks = (data.items || [])
+        .filter(item => item.id && item.id.videoId)
+        .map(item => ({
+          videoId: item.id.videoId,
+          title: item.snippet?.title || 'Untitled',
+          sub: item.snippet?.channelTitle || 'YouTube',
+          thumbnail: item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || ''
+        }));
+
+      currentIndex = 0;
+      buildPlaylist();
+      searchStatus.textContent = tracks.length
+        ? `${tracks.length} results for “${query}”`
+        : `No videos found for “${query}”.`;
+
+      if(tracks.length && youtubeReady){
+        loadTrack(0, false);
+      }
+    }catch(error){
+      if(error.name === 'AbortError') return;
+      console.error(error);
+      searchStatus.textContent = error.message || 'Search failed. Check your API key and quota.';
+      playlistEl.innerHTML = '<div class="search-empty">Unable to search YouTube right now.</div>';
+    }finally{
+      searchBtn.disabled = false;
+    }
+  }
+
+  searchBtn.addEventListener('click', searchSongs);
+  songSearch.addEventListener('keydown', event => {
+    if(event.key === 'Enter') searchSongs();
+  });
+
   buildPlaylist();
-  loadTrack(0, false);
 
   /* ---------------- Quote rotation ---------------- */
   function showRandomQuote(){
@@ -720,6 +899,7 @@
     if(count < 400) count = 400;
     onlineCount.textContent = count;
   }, 4000);
+
 
   /* ---------------- FAQ ---------------- */
   function buildFaq(){
